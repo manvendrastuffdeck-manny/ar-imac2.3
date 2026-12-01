@@ -48,7 +48,20 @@ Paid A/B on 1 Dec 2026:
 - **Prompts:** the app's exact strings, rebuilt from `TryOnPrompt.swift`, `StyleModels.swift` and `packs/PP2-PHONE.json`.
 - **Size:** **1152×2048**. The API accepts it (2.2 listed this as unverified).
 
-![A/B sheet](samples/style-fix_ab_fictional-face_party_256691.jpg)
+**The target: what the working pipeline gives.** These are three products, rendered on real customer photos with the 2.1 temple-locked recipe:
+- one pass from the customer photo, no scene pass;
+- the same identity paragraph as the app's Try On;
+- the generated side views next to the catalog temple, so the logo can be checked.
+
+The face, eye colour and temple logo all hold. The Style tab should come out like this after the fix.
+
+![VC Sun Metal Aviator](samples/tryon_vc-sun-metal-aviator_147043.jpg)
+![Dark Knight 2.0](samples/tryon_dark-knight-2_256691.jpg)
+![Meller SHIPO Aviator](samples/tryon_meller-shipo-aviator_238524.jpg)
+
+"Right" and "Left" are the customer's own right and left. The pipeline's pose names are in picture space, so pose `left` means the nose points to the picture's left edge, which is the customer turning to their right.
+
+**The A/B measurement** behind the fix (numbers below) was run on a fictional face, so it says nothing about any real person.
 
 Identity is the ArcFace cosine similarity to the real photo (`ar-imac2.1/scripts/identity.py`). Glasses lower the score by themselves, so compare pictures with glasses to pictures with glasses, and scenes to scenes.
 
