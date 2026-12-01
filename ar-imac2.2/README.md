@@ -65,5 +65,5 @@ The app has its own Swift copy of the prompts. To try PP2 there, send `packs/PP2
 
 ## Not verified yet
 
-- 1152×2048 has not been sent to GPT Image 2.5 Flare on fal. The app already uses custom sizes (1024×1536, 1024×1280), so it is expected to work. If it is refused, use 1024×1824.
+- 1152×2048 was accepted by GPT Image 2.5 Flare in the 2.3 test (1 Dec 2026). PP2 Try On kept the face; PP2 Style did not, see `ar-imac2.3/README.md`.
 - PP2 has only been dry-run (payloads checked, nothing generated). Judge it on a paid A/B against PP1.
