@@ -218,6 +218,8 @@ static let model = "gpt-image-2.6-sunburst"   // fast tier: "gpt-image-2.6-flare
 static let visionModel = "gpt-4.1-mini"
 ```
 
+**To test GPT Image 2.5 Sunburst:** change only `TryOnConfig.model` to `"gpt-image-2.5-sunburst"` and rebuild. Nothing else changes. Set it back to `"gpt-image-2.6-sunburst"` to return.
+
 Replace `falKey` with:
 
 ```swift
