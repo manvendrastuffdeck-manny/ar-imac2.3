@@ -10,7 +10,7 @@ Turn a customer's face scan into their own product photos: the exact frame (PID)
 
 | Version | Folder | Product images sent per call | Status |
 |---|---|---|---|
-| **AR-iMac 2.3** | [`ar-imac2.3/`](ar-imac2.3/README.md) | as 2.1. **Fix for the LK2.0 app's Style tab (Best of You):** faces came out slimmed with a changed jaw and eye colour. Cause, measured A/B, and the exact Swift changes. **App developers: read this first.** | fix tested on the model; Swift change not yet built |
+| **AR-iMac 2.3** | [`ar-imac2.3/`](ar-imac2.3/README.md) | as 2.1. **Latest build for the LK2.0 app.** Calls **OpenAI directly on GPT Image 2.6 Sunburst** (OpenAI API key, no fal), with a drop-in `OpenAIClient.swift` and every variable listed. **Fix for the Style tab (Best of You):** faces came out slimmed with a changed jaw and eye colour. Cause, measured A/B, and the exact Swift changes. **App developers: read this first.** | OpenAI client and prompt fix tested on the model; not yet built in Xcode |
 | **AR-iMac 2.2** | [`ar-imac2.2/`](ar-imac2.2/README.md) | as 2.1, plus switchable prompt packs: **PP1-STUDIO** (the current wording, identical to 2.1) and **PP2-PHONE** (smartphone look, 9:16) | experimental; runs on the 2.1 install |
 | **AR-iMac 2.1** | [`ar-imac2.1/`](ar-imac2.1/README.md) | front + three-quarter + **temple**, chosen by catalog label; generation is blocked if the temple view is missing | recommended |
 | 2.0 POC | `poc/` | one gallery image (front or three-quarter) | kept unchanged for reference; temple logos and details come out invented |

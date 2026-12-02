@@ -1,9 +1,14 @@
-# AR-iMac 2.3: the Style ("Best of You") identity fix for the LK2.0 app
+# AR-iMac 2.3: OpenAI direct + the Style ("Best of You") identity fix for the LK2.0 app
 
 **For:** the LK2.0 iOS app (V1.3, `LK2/LK2/Features/`) and the coding agent working on it.
-**Read this first.** It explains what went wrong with faces in the app, what was measured, and which Swift lines to change. Try On (the white-background slide) needs no change. Only the Style tab ("Best of You") does.
+**This is the latest build. Read this first; the 2.1 and 2.2 folders are history.**
 
-Date: 1 Dec 2026. Built from the app's handover folder `LK2-V1.3-TryOn-Handover` (V1.3, build 4).
+2.3 makes two changes to the app. Do them in this order:
+
+1. **Section 5: switch from fal to OpenAI.** The app calls OpenAI's API directly with an OpenAI API key, on **GPT Image 2.6 Sunburst** (`gpt-image-2.6-sunburst`). fal is no longer used anywhere. Prompts, image order, sizes, the QC retry, the cache and every screen stay the same. Only the transport changes.
+2. **Section 4: the Style identity fix.** It explains what went wrong with faces in the Style tab ("Best of You"), what was measured, and which Swift lines to change. Try On (the white-background slide) needs no prompt change.
+
+Date: 1 Dec 2026 (OpenAI switch added 2 Dec 2026). Built from the app's handover folder `LK2-V1.3-TryOn-Handover` (V1.3, build 4).
 
 ---
 
@@ -42,7 +47,7 @@ Try On has none of this: one call, the real photo as the identity source, neutra
 ## 3. What was measured
 
 Paid A/B on 1 Dec 2026:
-- **Model:** GPT Image 2.5 Flare (the same model as fal's `openai/gpt-image-2.5/flare/edit`), quality high.
+- **Model:** GPT Image 2.5 Flare, quality high: the model the app then called through fal (`openai/gpt-image-2.5/flare/edit`). After section 5 the app calls GPT Image 2.6 Sunburst on OpenAI directly. The prompt fix does not depend on the model.
 - **Face:** one **fictional** generated face.
 - **Product:** PID 256691 (Dark Knight 2.0), Party theme, PP2-PHONE pack.
 - **Prompts:** the app's exact strings, rebuilt from `TryOnPrompt.swift`, `StyleModels.swift` and `packs/PP2-PHONE.json`.
@@ -171,8 +176,113 @@ Own eyewear: if the customer is wearing glasses or sunglasses in the customer ph
 
 If you add it, bump `TryOnConfig.recipe`.
 
-## 5. Checklist for the agent
+## 5. Switch from fal to OpenAI (GPT Image 2.6 Sunburst)
 
+The key goes in `Resources/TryOn/TryOnSecrets.plist` under `OPENAI_API_KEY`. The plist stays out of git, as before.
+
+### 5.0 The variables
+
+Everything the switch depends on, with the value to use and what else this key accepts. On 2 Dec 2026 the model IDs were read from this key's `GET /v1/models`.
+
+| Variable | Where | Use | Other values this key accepts | Notes |
+|---|---|---|---|---|
+| API key | `TryOnSecrets.plist` → `OPENAI_API_KEY` | the key sir sends | | `Authorization: Bearer <key>`. Never log it or commit it. |
+| Image model | `TryOnConfig.model` | **`gpt-image-2.6-sunburst`** | `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`, `gpt-image-2` (older). Pinned snapshots: `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare-2026-09-08` | **Sunburst** is the precision tier, built for detailed edits: the temple logo, frame shape and face. **Flare** is the fast tier, about 3× quicker. In the 2 Dec test, at low quality, Sunburst took 15 s and Flare 7 s. Changing the model changes `cacheVersion`, so cached pictures are made again. |
+| Quality | `TryOnConfig.quality` | **`high`** (unchanged) | `medium`, `low` | `low` is for quick tests only. |
+| Try On size | `PromptPack.tryOnSize` | unchanged: PP1 `1024x1280`, PP2 `1152x2048` | | Both were accepted by OpenAI (1024×1280 on 2 Dec, 1152×2048 on 1 Dec). Sent as `size: "<w>x<h>"`. |
+| Style size | `PromptPack.styleSize` | unchanged: PP1 `1024x1536`, PP2 `1152x2048` | | |
+| Output format | in `OpenAIClient.edit` | `png` (unchanged) | `jpeg`, `webp` | The picture comes back as base64 in `data[0].b64_json`. There is no URL to download. |
+| Images | `image[]` parts, in order | the same data URIs as before | | Image 1 = customer or scene, then the product views, exactly as the prompts number them. |
+| Face-read model | `TryOnConfig.visionModel` | **`gpt-4.1-mini`** | `gpt-4.1`, `gpt-4o-mini`, `gpt-4o` | Replaces fal's `google/gemini-2.5-flash`. It is sent `temperature: 0`. The gpt-5 family rejects that, so drop the line if you switch to one of them. |
+| Image endpoint | `OpenAIClient.edit` | `POST https://api.openai.com/v1/images/edits` | | `multipart/form-data`. Fields: `model`, `prompt`, `size`, `quality`, `n=1`, `output_format`, `image[]`… |
+| Face-read endpoint | `OpenAIClient.vision` | `POST https://api.openai.com/v1/chat/completions` | | JSON. The scan photo goes as an `image_url` data URI with `detail: low`. |
+| Timeout | `OpenAIClient.session` | 300 s per request | | A high-quality edit takes about 40 to 150 s and sends nothing until it is done. |
+| Retry | `OpenAIClient.edit` | 1 extra try on 429 (busy) and 5xx | | Not on `insufficient_quota` (out of credit), and not on a timeout. |
+| Request id | header `x-request-id` | stored in `requestIDs`, as fal's id was | | Quote it to OpenAI support if a call misbehaves. |
+
+### 5.1 New file, one file removed
+
+- Add [`swift/OpenAIClient.swift`](swift/OpenAIClient.swift) to `Features/TryOn/` (target LK2).
+- Delete `Features/TryOn/FalClient.swift`.
+
+`OpenAIClient` takes the same inputs as `FalClient` did (the prompt, the images as data URIs in slot order, an optional size). It has two calls:
+- `edit(prompt:images:size:)`: sends `POST /v1/images/edits` and returns `(png, requestID)`. OpenAI keeps the order of the `image[]` parts, so "Image 1, Image 2…" in the prompts still match.
+- `vision(prompt:system:image:)`: sends `POST /v1/chat/completions`. It is used for the face read.
+
+### 5.2 `Features/TryOn/TryOnTypes.swift`: `TryOnConfig` and `TryOnError`
+
+```swift
+/// OpenAI model ID (POST /v1/images/edits).
+static let model = "gpt-image-2.6-sunburst"   // fast tier: "gpt-image-2.6-flare" (see 5.0)
+/// Reads the face attributes from the scan photo (POST /v1/chat/completions).
+static let visionModel = "gpt-4.1-mini"
+```
+
+Replace `falKey` with:
+
+```swift
+/// The OpenAI key from `Resources/TryOn/TryOnSecrets.plist` (never logged, never shown).
+static let openAIKey: String = {
+    guard let url = Bundle.main.url(forResource: "TryOnSecrets", withExtension: "plist"),
+          let d = NSDictionary(contentsOf: url),
+          let k = d["OPENAI_API_KEY"] as? String else { return "" }
+    return k.trimmingCharacters(in: .whitespacesAndNewlines)
+}()
+```
+
+Change the `TryOnError.noKey` text to `"Try-on isn't connected yet. Add the OpenAI key to TryOnSecrets.plist and rebuild."`
+
+### 5.3 `Resources/TryOn/TryOnSecrets.plist` and `TryOnSecrets.example.plist`
+
+Rename the key from `FAL_KEY` to `OPENAI_API_KEY`. In the example file, set the value to `PASTE-YOUR-OPENAI-KEY-HERE`.
+
+### 5.4 `Features/TryOn/TryOnStore.swift`
+
+- Change `isConnected` to `TryOnConfig.stub || !TryOnConfig.openAIKey.isEmpty`.
+- In step 4 (Generate), replace the whole `else { let fal = FalClient(...) … }` branch, which handles the ticket, the polling and the download, with:
+  ```swift
+  } else {
+      if attempt == 1 { set(pid, pose, .working(stage: .generating, since: started), scan: scan) }
+      let out = try await OpenAIClient(key: TryOnConfig.openAIKey).edit(prompt: prompt, images: images)
+      requestIDs.append(out.requestID)
+      png = out.png
+  }
+  ```
+- Delete `let pendingFile = …`. It held fal's resume ticket, and any `pending_*.json` left over from older builds is simply ignored.
+
+### 5.5 `Features/Style/StyleStore.swift`
+
+- In `generate(prompt:images:stand:folder:name:)`, keep the stub branch. Replace everything after it, from `let fal = FalClient(...)` to the end of the function, with:
+  ```swift
+  return try await OpenAIClient(key: TryOnConfig.openAIKey).edit(prompt: prompt, images: images, size: StylePrompt.size).png
+  ```
+- In the face read, change `FalClient(key: TryOnConfig.falKey).vision(` to `OpenAIClient(key: TryOnConfig.openAIKey).vision(`.
+
+### 5.6 Check
+
+`grep -rn "FalClient\|falKey\|FAL_KEY\|fal\.run" LK2/` must find nothing. `tools/tryon/faltest.swift` and `falrun.sh` are fal-only test tools outside the app. Delete them or leave them.
+
+### 5.7 What behaves differently
+
+- **No queue.** One request returns the finished picture. High quality on Sunburst takes about 40 to 150 s, and the request timeout is 300 s.
+- **No resume.** If the app is closed while a picture is generating, that request is lost, and the next launch asks again. fal's ticket could be picked up later; OpenAI's call cannot.
+- **Retries.** The client tries once more on 429 (busy) and 5xx errors. It does not retry a timeout, because that request may already be billed. If the account is out of credit, the app says so.
+- **Cache.** `cacheVersion` includes the model ID, so Try On pictures already cached are made once more with 2.6.
+- **Privacy.** OpenAI does not train on API data by default, and keeps it up to 30 days for abuse monitoring. The fal-only headers (`X-Fal-Store-IO`) are gone with `FalClient`.
+- **The key is inside the app.** Anyone with the .ipa can read it. That is fine for internal and TestFlight builds. Before a public App Store release, move these two calls behind a small server.
+
+**Tested on 2 Dec 2026**, on a fictional face:
+- `OpenAIClient.swift` compiled with `swiftc`.
+- It made one call each on `gpt-image-2.6-sunburst` (15 s) and `gpt-image-2.6-flare` (7 s), both at low quality and 1024×1280 (the PP1 Try On size), with the face and the product in slot order. 1152×2048 was accepted on 1 Dec.
+- The face read on `gpt-4.1-mini` answered.
+- A wrong key showed the right message.
+
+**Not tested:** a build inside the Xcode project.
+
+## 6. Checklist for the agent
+
+- [ ] 5.1–5.5: `OpenAIClient.swift` in, `FalClient.swift` out, `TryOnConfig.model = "gpt-image-2.6-sunburst"`, `openAIKey`, plist key `OPENAI_API_KEY`, both call sites and the face read switched.
+- [ ] 5.6: no fal references left in the app.
 - [ ] 4.1: Face lock paragraph, new Pose rule, the 7 theme poses, Shot light (PP1 and PP2), face a third of the width (PP2), recipe `style.p2`.
 - [ ] 4.2: front scan photo sent as image 2 in `ensureLook`.
 - [ ] 4.3: `StylePrompt.look` renumbered, face reference sentences added.
@@ -180,8 +290,9 @@ If you add it, bump `TryOnConfig.recipe`.
 - [ ] On a phone, **rescan first** if the scan is from before 18 Nov 2026.
 - [ ] Make one Party and one Date Night look. Compare face width, jaw, smile and eye colour with the scan photo.
 
-## 6. Status
+## 7. Status
 
 - **Tested:** the strings above, on one fictional face, Party theme, PID 256691, through the same model and size the app uses (section 3).
+- **Tested:** the OpenAI client on GPT Image 2.6 Sunburst and Flare (section 5.7).
 - **Not tested:** the Swift build itself (no Xcode run here), the other themes, real customers, and 4.4.
 - **The Mac pipeline in `ar-imac2.1/` is unchanged.** 2.3 is a fix for the app's Style tab, written as instructions for its Swift code.
