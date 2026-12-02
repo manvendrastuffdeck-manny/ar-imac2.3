@@ -3,10 +3,12 @@
 **For:** the LK2.0 iOS app (V1.3, `LK2/LK2/Features/`) and the coding agent working on it.
 **This is the latest build. Read this first; the 2.1 and 2.2 folders are history.**
 
+**New, 2 Dec 2026: read [`NOTE-FOR-PRAKHAR.md`](NOTE-FOR-PRAKHAR.md) as well.** It explains why generation is slow and keeps showing errors: the app's own check rejects almost every PP2 picture, so each one is made twice. It also explains why women's faces come out slimmed and made-up. Both come with tested fixes.
+
 2.3 makes two changes to the app. Do them in this order:
 
 1. **Section 5: switch from fal to OpenAI.** The app calls OpenAI's API directly with an OpenAI API key, on **GPT Image 2.6 Sunburst** (`gpt-image-2.6-sunburst`). fal is no longer used anywhere. Prompts, image order, sizes, the QC retry, the cache and every screen stay the same. Only the transport changes.
-2. **Section 4: the Style identity fix.** It explains what went wrong with faces in the Style tab ("Best of You"), what was measured, and which Swift lines to change. Try On (the white-background slide) needs no prompt change.
+2. **Section 4: the Style identity fix.** It explains what went wrong with faces in the Style tab ("Best of You"), what was measured, and which Swift lines to change. Try On needs one prompt addition for women's faces (the note, B3).
 
 Date: 1 Dec 2026 (OpenAI switch added 2 Dec 2026). Built from the app's handover folder `LK2-V1.3-TryOn-Handover` (V1.3, build 4).
 
